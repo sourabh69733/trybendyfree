@@ -3,3 +3,5 @@
 .swiftpm
 bendyfree.app/
 BendyFreeApp/dist/
+.wrangler/
+.DS_Store
