@@ -3,41 +3,75 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BendyFree - Free Lid Close Blur Effect for MacBook</title>
-  <meta name="description" content="BendyFree is a free macOS menu-bar app that blurs and dims your desktop as you close your MacBook lid, using the built-in lid angle sensor. No account, no permissions.">
+  <title>BendyFree - Free MacBook Lid Close Blur Effect for macOS</title>
+  <meta name="description" content="Free macOS menu-bar app that blurs and dims your desktop as you close your MacBook lid, using the built-in hinge angle sensor. No account, no permissions.">
   <link rel="canonical" href="https://trybendyfree.in/">
   <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="application-name" content="BendyFree">
+  <meta name="apple-mobile-web-app-title" content="BendyFree">
   <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)">
   <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/favicon-48.png" sizes="48x48" type="image/png">
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/wallpaper.jpg" as="image">
+
+  <!-- Share previews (iMessage, WhatsApp, Slack, LinkedIn, X, Facebook) -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="BendyFree">
   <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="BendyFree - Free Lid Close Effect for MacBook">
-  <meta property="og:description" content="Your desktop blurs and dims as you close the lid. A free macOS menu-bar app.">
+  <meta property="og:title" content="BendyFree: your Mac desktop fades away as you close the lid">
+  <meta property="og:description" content="A free menu-bar app that blurs and dims your MacBook screen with the real hinge angle. No account, no permissions.">
   <meta property="og:url" content="https://trybendyfree.in/">
-  <meta property="og:image" content="https://trybendyfree.in/og-image.png">
+  <meta property="og:image" content="https://trybendyfree.in/og-image.jpg">
+  <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="BendyFree: a MacBook whose screen is blurred and dimmed as the lid closes">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://trybendyfree.in/og-image.png">
-  <meta name="twitter:title" content="BendyFree - Free Lid Close Effect for MacBook">
-  <meta name="twitter:description" content="Your desktop blurs and dims as you close the lid. A free macOS menu-bar app.">
+  <meta name="twitter:title" content="BendyFree: your Mac desktop fades away as you close the lid">
+  <meta name="twitter:description" content="A free menu-bar app that blurs and dims your MacBook screen with the real hinge angle. No account, no permissions.">
+  <meta name="twitter:image" content="https://trybendyfree.in/og-image.jpg">
+  <meta name="twitter:image:alt" content="BendyFree: a MacBook whose screen is blurred and dimmed as the lid closes">
+
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "BendyFree",
-    "url": "https://trybendyfree.in/",
-    "image": "https://trybendyfree.in/logo.svg",
-    "applicationCategory": "UtilitiesApplication",
-    "softwareVersion": "1.1.0",
-    "downloadUrl": "https://trybendyfree.in/BendyFree.dmg",
-    "operatingSystem": "macOS 14 or later",
-    "description": "A free macOS menu-bar app that blurs and dims your desktop as you close your MacBook lid.",
-    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://trybendyfree.in/#website",
+        "url": "https://trybendyfree.in/",
+        "name": "BendyFree",
+        "inLanguage": "en"
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://trybendyfree.in/#org",
+        "name": "BendyFree",
+        "url": "https://trybendyfree.in/",
+        "logo": "https://trybendyfree.in/icon-512.png",
+        "sameAs": ["https://github.com/sourabh69733/trybendyfree"]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://trybendyfree.in/#app",
+        "name": "BendyFree",
+        "url": "https://trybendyfree.in/",
+        "image": "https://trybendyfree.in/og-image.jpg",
+        "screenshot": "https://trybendyfree.in/og-image.jpg",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "macOS 14 or later",
+        "softwareVersion": "1.1.0",
+        "fileSize": "1.5MB",
+        "downloadUrl": "https://trybendyfree.in/BendyFree.dmg",
+        "description": "A free macOS menu-bar app that blurs and dims your desktop as you close your MacBook lid, using the built-in lid angle sensor.",
+        "publisher": { "@id": "https://trybendyfree.in/#org" },
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+      }
+    ]
   }
   </script>
   <script type="application/ld+json">
@@ -149,6 +183,15 @@
         <h3>Lives in the menu bar</h3>
         <p>Pause it, pick a style, preview the effect with a slider, or launch at login, all from one menu.</p>
       </article>
+    </div>
+  </section>
+
+  <!-- About -->
+  <section class="section" id="about" aria-labelledby="about-title">
+    <h2 class="section-title" id="about-title">A lid close effect for your MacBook</h2>
+    <div class="card prose">
+      <p>Recent MacBooks have a hinge sensor that reports exactly how far the lid is open. BendyFree reads that lid angle and, as you close the lid, gradually blurs and dims your desktop, so the screen eases away instead of just going dark.</p>
+      <p>It's a small, free menu-bar app for Apple Silicon MacBooks running macOS 14 Sonoma or later. There's no account, no license key, no Screen Recording permission, and nothing leaves your Mac. If you've seen a fold or lid effect on a Mac and wanted a free version, download the DMG, drag BendyFree to Applications, and close your lid.</p>
     </div>
   </section>
 

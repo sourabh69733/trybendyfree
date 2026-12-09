@@ -471,3 +471,8 @@ footer a:hover { color: var(--ink); }
   .row { grid-template-columns: 1fr; gap: 4px; }
   .cta { margin-top: 56px; padding: 44px 20px; }
 }
+
+/* Prose card */
+.prose { padding: 24px; }
+.prose p { color: var(--muted); line-height: 1.65; }
+.prose p + p { margin-top: 12px; }

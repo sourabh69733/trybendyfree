@@ -1,0 +1,13 @@
+{
+  "name": "BendyFree",
+  "short_name": "BendyFree",
+  "description": "Free macOS app that blurs and dims your desktop as you close your MacBook lid.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#0b0b0c",
+  "theme_color": "#6d5dfc",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

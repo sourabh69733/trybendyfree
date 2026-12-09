@@ -1,0 +1,23 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000
+
+/BendyFree.dmg
+  Content-Type: application/x-apple-diskimage
+  Content-Disposition: attachment; filename="BendyFree.dmg"
+  Cache-Control: public, max-age=3600
+
+/og-image.jpg
+  Cache-Control: public, max-age=604800
+
+/wallpaper.jpg
+  Cache-Control: public, max-age=604800
+
+/*.png
+  Cache-Control: public, max-age=604800
+
+/logo.svg
+  Cache-Control: public, max-age=604800
