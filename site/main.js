@@ -1,122 +1,138 @@
-// ── BendyFree - Scroll-driven lid bend effect ──
+// BendyFree site: scroll-driven lid close, live clock, and phone-friendly download buttons.
 (function () {
   'use strict';
 
-  // DOM refs
   var figure = document.querySelector('.figure');
   var lid = document.getElementById('lid');
   var wallpaperImg = document.getElementById('wallpaperImg');
   var shade = document.getElementById('shade');
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Animation state
-  var lead = 250;      // px: start closing this far before the figure reaches the top
-  var travel = 400;     // px: scroll distance from start to fully closed
-  var maxBlur = 14;     // px: blur radius at full close, applied uniformly to the whole wallpaper
-  var anchor = 0;       // the figure's fixed position in the page (not affected by scroll)
-  var current = 0;
-  var target = 0;
+  // ── Footer year ──
+  var yearEl = document.getElementById('year');
+  if (yearEl) yearEl.textContent = new Date().getFullYear();
 
-  function computeAnchor() {
-    anchor = figure ? figure.offsetTop : 0;
-  }
-  computeAnchor();
-
-  // ── Clock ──
+  // ── Clock on the illustrated screen ──
+  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var dateEl = document.getElementById('clockDate');
+  var timeEl = document.getElementById('clockTime');
   function updateClock() {
     var now = new Date();
-    var days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
-    var months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-    var dateStr = days[now.getDay()] + ', ' + months[now.getMonth()] + ' ' + now.getDate();
-    var h = now.getHours();
+    var h = now.getHours() % 12 || 12;
     var m = now.getMinutes();
-    var timeStr = (h > 12 ? h - 12 : h || 12) + ':' + (m < 10 ? '0' : '') + m;
-
-    var dateEl = document.getElementById('clockDate');
-    var timeEl = document.getElementById('clockTime');
-    if (dateEl) dateEl.textContent = dateStr;
-    if (timeEl) timeEl.textContent = timeStr;
+    if (dateEl) dateEl.textContent = DAYS[now.getDay()] + ', ' + MONTHS[now.getMonth()] + ' ' + now.getDate();
+    if (timeEl) timeEl.textContent = h + ':' + (m < 10 ? '0' : '') + m;
   }
   updateClock();
   setInterval(updateClock, 30000);
 
-  // ── Year in footer ──
-  var yearEl = document.getElementById('year');
-  if (yearEl) yearEl.textContent = new Date().getFullYear();
-
-  // ── Smoothstep for natural easing ──
-  function smoothstep(t) {
-    return t * t * (3 - 2 * t);
+  // ── Toast ──
+  var toast = document.getElementById('toast');
+  var toastTimer;
+  function showToast(text) {
+    if (!toast) return;
+    toast.textContent = text;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2600);
   }
 
-  // Tied to the figure's fixed page position, not absolute scroll-from-top.
-  // Closing and reopening both happen over the same short, bounded window
-  // around that position - so reopening never means scrolling all the way
-  // back to the top, however far down the page you went. At scrollY=0 this
-  // is always 0 (fully open), since the figure sits below the top of the page.
+  // ── Phones and tablets can't run a Mac app: offer to send the link instead ──
+  var ua = navigator.userAgent;
+  var isTouchMacLike = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1; // iPadOS reports as Mac
+  var isMobile = /iPhone|iPad|iPod|Android/i.test(ua) || isTouchMacLike;
+  if (isMobile) {
+    var pageUrl = 'https://trybendyfree.in/';
+    var canShare = typeof navigator.share === 'function';
+    document.querySelectorAll('.js-download').forEach(function (btn) {
+      btn.removeAttribute('download');
+      btn.setAttribute('href', pageUrl);
+      var label = btn.querySelector('.js-download-label');
+      if (label) label.textContent = canShare ? 'Send to my Mac' : 'Copy link for my Mac';
+      else btn.textContent = canShare ? 'Share' : 'Copy link';
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        if (canShare) {
+          navigator.share({ title: 'BendyFree', text: 'Free lid close effect for MacBook', url: pageUrl }).catch(function () {});
+        } else if (navigator.clipboard) {
+          navigator.clipboard.writeText(pageUrl).then(
+            function () { showToast('Link copied. Open it on your Mac.'); },
+            function () { showToast('Open trybendyfree.in on your Mac.'); }
+          );
+        } else {
+          showToast('Open trybendyfree.in on your Mac.');
+        }
+      });
+    });
+    document.querySelectorAll('.js-download-meta').forEach(function (el) {
+      el.textContent = 'BendyFree runs on Apple Silicon MacBooks. Send yourself the link.';
+    });
+  }
+
+  // ── Scroll-driven lid close ──
+  if (!figure || !lid || !wallpaperImg || !shade) return;
+
+  var lead = 250;    // px: start closing this far before the figure reaches the top
+  var travel = 400;  // px: scroll distance from open to fully closed
+  var maxBlur = 14;  // px: blur radius when fully closed
+  var anchor = 0;
+  var current = 0;
+  var target = 0;
+  var running = false;
+
+  function clamp01(v) { return Math.min(Math.max(v, 0), 1); }
+  function smoothstep(t) { return t * t * (3 - 2 * t); }
+
+  function computeAnchor() {
+    // offsetTop is unaffected by the figure's transform and by scroll position.
+    anchor = figure.offsetTop;
+  }
+
+  // Bounded window around the figure, so reopening never needs a scroll back to the top.
   function progress() {
-    var raw = (window.scrollY - (anchor - lead)) / travel;
-    return Math.min(Math.max(raw, 0), 1);
+    return clamp01((window.scrollY - (anchor - lead)) / travel);
   }
 
-  // ── Paint one frame: the lid starts closing first, the bend catches up and finishes it ──
   function paint(raw) {
-    // Closing runs the full scroll so the motion is visible the whole time.
-    var closeP = smoothstep(Math.min(Math.max(raw / 0.85, 0), 1));
-    // The bend starts just after closing begins and overlaps it, so it is visible while closing.
-    var bendP = smoothstep(Math.min(Math.max((raw - 0.15) / 0.85, 0), 1));
-
-    // Bezel, screen and notch tilt together - nothing rotates independently of the case.
-    // A long perspective distance keeps the near edge from magnifying past the keyboard's width.
-    // Stops just short of 90deg (perfectly edge-on): at exactly 90 the lid
-    // vanishes into an invisible line instead of reading as closed.
-    lid.style.transform = 'perspective(8000px) rotateX(' + (-(closeP * 86)).toFixed(2) + 'deg)';
-
-    // One blur radius applied to the whole wallpaper at once - no masks, so
-    // there is no region of the screen that can be left out.
-    wallpaperImg.style.filter = 'blur(' + (bendP * maxBlur).toFixed(2) + 'px)';
-
-    // Flat shadow, same opacity across the entire screen.
-    shade.style.opacity = (closeP * 0.25 + bendP * 0.45).toFixed(3);
-  }
-
-  // ── Animation loop ──
-  function frame() {
+    var closeP = smoothstep(clamp01(raw / 0.85));
+    var blurP = smoothstep(clamp01((raw - 0.15) / 0.85));
     if (!reduced) {
-      // Lerp for smooth trailing
-      current += (target - current) * 0.08;
-      if (Math.abs(target - current) < 0.0005) current = target;
-    } else {
-      current = target;
+      // Stop short of 90deg so the closed lid still reads as a lid, not a line.
+      lid.style.transform = 'perspective(8000px) rotateX(' + (-(closeP * 86)).toFixed(2) + 'deg)';
     }
+    wallpaperImg.style.filter = blurP > 0.001 ? 'blur(' + (blurP * maxBlur).toFixed(2) + 'px)' : '';
+    shade.style.opacity = (closeP * 0.25 + blurP * 0.45).toFixed(3);
+  }
+
+  // Only animate while moving toward the target; stop once settled to save CPU and battery.
+  function frame() {
+    current = reduced ? target : current + (target - current) * 0.1;
+    if (Math.abs(target - current) < 0.0005) current = target;
     paint(current);
-    requestAnimationFrame(frame);
+    if (current !== target) {
+      requestAnimationFrame(frame);
+    } else {
+      running = false;
+    }
   }
 
-  // ── Scroll listener ──
-  function onScroll() {
+  function kick() {
     target = progress();
+    if (!running && target !== current) {
+      running = true;
+      requestAnimationFrame(frame);
+    }
   }
 
-  function onResize() {
-    computeAnchor();
-    target = progress();
-  }
-
-  // ── Init ──
   function start() {
-    computeAnchor(); // re-measure once images/fonts have settled the layout
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onResize, { passive: true });
+    computeAnchor();
     target = current = progress();
     paint(current);
-    requestAnimationFrame(frame);
+    window.addEventListener('scroll', kick, { passive: true });
+    window.addEventListener('resize', function () { computeAnchor(); kick(); }, { passive: true });
   }
 
-  if (document.readyState === 'complete') {
-    start();
-  } else {
-    window.addEventListener('load', start);
-  }
+  if (document.readyState === 'complete') start();
+  else window.addEventListener('load', start);
 })();
-

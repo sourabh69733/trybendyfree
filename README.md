@@ -29,7 +29,10 @@ Three styles (Silk, Shade, Frost) share the same blur material but differ in
 swapping materials between styles risked leaving the blur stuck.
 
 Only the Escape key dismisses the effect early; ordinary clicks and keystrokes
-elsewhere on the system do not. Reopening the lid past 110 degrees arms the next
+elsewhere on the system do not. Escape is a Carbon hotkey registered only while
+the overlay is showing, so it works from any app without Accessibility
+permission. The overlay sits at status-bar level, so the Dock and menu bar blur
+too. The chosen style and the on/off toggle are saved between launches. Reopening the lid past 110 degrees arms the next
 fold. If sensor updates stop for 2 seconds, or the reading becomes invalid, the
 overlay dismisses. Sleep and display changes also dismiss it. The menu shows the
 live angle, its source (hardware/simulated/unavailable), and the current effect
@@ -38,7 +41,7 @@ status.
 ## Try it
 
 1. Run `./clean-start.sh` to build, test, and install to `/Applications`.
-2. Open the 📐 menu. Use **Test Fold** (drag left from 120 toward 25) to preview
+2. Open the BendyFree menu (laptop icon in the menu bar). Use **Test Fold** (drag left from 120 toward 25) to preview
    the effect without touching the lid. Check that an ordinary click elsewhere
    does *not* dismiss it, and Escape does.
 3. Click **Resume Hardware Sensor**, then close the lid past 110 degrees with the
@@ -51,5 +54,5 @@ status.
 - Validate on hardware other than the M3 Air this was built against.
 - Notarize (needs a paid Apple Developer account) so first launch doesn't need
   right-click → Open.
-- Publish the GitHub repo, or drop the "open source" claim from the site - the
-  footer link is still a placeholder.
+- Add a LICENSE before calling the project "open source" (the site currently
+  says only that the source is on GitHub).

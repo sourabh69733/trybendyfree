@@ -6,18 +6,35 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private let sensor: LidSensor
     private let overlayWindow: BendOverlayWindow
-    
-    private var isEnabled = true
+    private let defaults: UserDefaults
+
+    private enum Key {
+        static let enabled = "effectEnabled"
+        static let style = "style"
+    }
+
+    private var isEnabled = true {
+        didSet { defaults.set(isEnabled, forKey: Key.enabled) }
+    }
     private var angleMenuItem: NSMenuItem?
     private var effectMenuItem: NSMenuItem?
     // internal (not private) so tests can verify the slider and menu item stay in sync.
     var slider: NSSlider?
     var resumeItem: NSMenuItem?
 
-    public init(sensor: LidSensor, overlayWindow: BendOverlayWindow) {
+    public init(sensor: LidSensor, overlayWindow: BendOverlayWindow, defaults: UserDefaults = .standard) {
         self.sensor = sensor
         self.overlayWindow = overlayWindow
+        self.defaults = defaults
         super.init()
+
+        // Restore the user's last choices.
+        if defaults.object(forKey: Key.enabled) != nil {
+            isEnabled = defaults.bool(forKey: Key.enabled)
+        }
+        if let saved = defaults.string(forKey: Key.style), let style = BendStyle(rawValue: saved) {
+            overlayWindow.currentStyle = style
+        }
 
         setupStatusItem()
         overlayWindow.onStatusChange = { [weak self] _ in self?.updateEffectStatus() }
@@ -26,18 +43,29 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
 
     private func setupStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        
-        if let button = statusItem?.button {
-            button.title = "📐 Bendy"
-            button.font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)
-        }
+        setStatusIcon(available: true)
 
         buildMenu()
     }
 
+    private var shownIconAvailable: Bool?
+
+    /// A fixed-width template icon, so the menu bar doesn't shift as the angle changes.
+    private func setStatusIcon(available: Bool) {
+        guard let button = statusItem?.button, shownIconAvailable != available else { return }
+        shownIconAvailable = available
+        let name = available ? "laptopcomputer" : "laptopcomputer.slash"
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: "BendyFree")
+            ?? NSImage(systemSymbolName: "laptopcomputer", accessibilityDescription: "BendyFree")
+        image?.isTemplate = true
+        button.image = image
+        button.title = ""
+        button.appearsDisabled = !isEnabled
+    }
+
     public func updateAngleDisplay(_ angle: Double) {
         let rounded = Int(angle)
-        statusItem?.button?.title = "📐 \(rounded)°"
+        setStatusIcon(available: true)
         let source = sensor.isSimulating ? "Simulated" : (sensor.isSensorAvailable ? "Hardware Sensor" : "Unavailable")
         angleMenuItem?.title = "Lid Angle: \(rounded)° (\(source))"
         
@@ -47,7 +75,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     public func showSensorUnavailable() {
-        statusItem?.button?.title = "📐 -"
+        setStatusIcon(available: false)
         angleMenuItem?.title = "Lid sensor unavailable - effect paused"
     }
 
@@ -157,6 +185,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func toggleEnabled(_ sender: NSMenuItem) {
         isEnabled.toggle()
         sender.state = isEnabled ? .on : .off
+        statusItem?.button?.appearsDisabled = !isEnabled
         if !isEnabled {
             overlayWindow.dismissEffect()
         } else {
@@ -170,6 +199,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func selectStyle(_ sender: NSMenuItem) {
         guard let style = sender.representedObject as? BendStyle else { return }
         overlayWindow.currentStyle = style
+        defaults.set(style.rawValue, forKey: Key.style)
         sender.menu?.items.forEach { $0.state = .off }
         sender.state = .on
     }

@@ -136,3 +136,24 @@ extension BendOverlayWindowTests {
         XCTAssertNotEqual(window.status, "Fold effect active", "Escape should dismiss the effect")
     }
 }
+
+extension BendOverlayWindowTests {
+    // Escape must work from any app without Accessibility permission, and must
+    // only be taken from other apps while the effect is actually showing.
+    func testEscapeHotKeyIsHeldOnlyWhileEffectIsActive() {
+        let window = BendOverlayWindow()
+        XCTAssertFalse(window.isEscapeHotKeyRegistered)
+        window.updateAngle(60)
+        guard window.status == "Fold effect active" else {
+            return // no built-in display in this environment
+        }
+        XCTAssertTrue(window.isEscapeHotKeyRegistered)
+        window.dismissEffect()
+        XCTAssertFalse(window.isEscapeHotKeyRegistered)
+    }
+
+    func testOverlayCoversMenuBarAndDock() {
+        let window = BendOverlayWindow()
+        XCTAssertGreaterThan(window.level.rawValue, NSWindow.Level.mainMenu.rawValue)
+    }
+}

@@ -34,9 +34,9 @@ public final class BendOverlayWindow: NSWindow {
     private var currentProgress: CGFloat = 0.0
     private var displayTimer: Timer?
     
-    // Safety monitors
-    private var globalEventMonitor: Any?
-    private var localEventMonitor: Any?
+    // Escape works system-wide while the effect is up, with no permissions needed.
+    private lazy var escapeHotKey = EscapeHotKey { [weak self] in self?.dismissEffect() }
+    var isEscapeHotKeyRegistered: Bool { escapeHotKey.isRegistered } // for tests
 
     public init() {
         let screenRect = NSScreen.main?.frame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
@@ -47,7 +47,8 @@ public final class BendOverlayWindow: NSWindow {
             defer: false
         )
 
-        self.level = .floating
+        // Above the Dock and menu bar so the whole display blurs; menus still open above it.
+        self.level = .statusBar
         self.isOpaque = false
         self.backgroundColor = .clear
         self.ignoresMouseEvents = true
@@ -103,7 +104,8 @@ public final class BendOverlayWindow: NSWindow {
 
         isEffectActive = true
         setFrame(screen.frame, display: false)
-        setupLayers(size: screen.frame.size)
+        // The blur view resizes itself; the shadow layer does not, so match it to the new frame.
+        if let bounds = contentView?.bounds { shadowLayer.frame = bounds }
         currentProgress = 0
         applyRender(progress: 0)
         setupSafetyDismissMonitors()
@@ -219,34 +221,13 @@ public final class BendOverlayWindow: NSWindow {
     }
 
     // Escape is a deliberate "let me out" gesture, unlike an ordinary click or
-    // keystroke, which the user can make anywhere on the system - in any other
-    // app, on any monitor - while just doing something unrelated. Dismissing on
-    // any click/key system-wide (the previous behavior) meant the effect could
-    // vanish from an action that had nothing to do with it.
+    // keystroke, which the user can make anywhere on the system while doing
+    // something unrelated. Only Escape dismisses, and only while the effect is up.
     private func setupSafetyDismissMonitors() {
-        removeSafetyDismissMonitors()
-
-        globalEventMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == Self.escapeKeyCode else { return }
-            MainActor.assumeIsolated { self?.dismissEffect() }
-        }
-
-        localEventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            if event.keyCode == Self.escapeKeyCode {
-                MainActor.assumeIsolated { self?.dismissEffect() }
-            }
-            return event
-        }
+        escapeHotKey.register()
     }
 
     private func removeSafetyDismissMonitors() {
-        if let monitor = globalEventMonitor {
-            NSEvent.removeMonitor(monitor)
-            globalEventMonitor = nil
-        }
-        if let monitor = localEventMonitor {
-            NSEvent.removeMonitor(monitor)
-            localEventMonitor = nil
-        }
+        escapeHotKey.unregister()
     }
 }

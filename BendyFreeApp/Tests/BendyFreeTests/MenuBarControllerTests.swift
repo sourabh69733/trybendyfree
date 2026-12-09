@@ -38,3 +38,41 @@ final class MenuBarControllerTests: XCTestCase {
         XCTAssertFalse(controller.resumeItem?.isEnabled ?? true)
     }
 }
+
+extension MenuBarControllerTests {
+    private func freshDefaults() -> UserDefaults {
+        let name = "BendyFreeTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    func testChosenStyleIsRestoredOnNextLaunch() {
+        let defaults = freshDefaults()
+        let first = MenuBarController(sensor: LidSensor(), overlayWindow: BendOverlayWindow(), defaults: defaults)
+        let shadeItem = NSMenuItem(title: "Shade", action: nil, keyEquivalent: "")
+        shadeItem.representedObject = BendStyle.shade
+        first.perform(Selector(("selectStyle:")), with: shadeItem)
+
+        let overlay = BendOverlayWindow()
+        _ = MenuBarController(sensor: LidSensor(), overlayWindow: overlay, defaults: defaults)
+        XCTAssertEqual(overlay.currentStyle, .shade)
+    }
+
+    func testDisabledEffectStaysDisabledOnNextLaunch() {
+        let defaults = freshDefaults()
+        let first = MenuBarController(sensor: LidSensor(), overlayWindow: BendOverlayWindow(), defaults: defaults)
+        first.perform(Selector(("toggleEnabled:")), with: NSMenuItem())
+
+        let overlay = BendOverlayWindow()
+        let second = MenuBarController(sensor: LidSensor(), overlayWindow: overlay, defaults: defaults)
+        second.updateAngleDisplay(60)
+        XCTAssertFalse(overlay.isVisible, "a disabled effect must not show after relaunch")
+    }
+
+    func testNothingSavedMeansEnabledSilk() {
+        let overlay = BendOverlayWindow()
+        _ = MenuBarController(sensor: LidSensor(), overlayWindow: overlay, defaults: freshDefaults())
+        XCTAssertEqual(overlay.currentStyle, .silk)
+    }
+}
