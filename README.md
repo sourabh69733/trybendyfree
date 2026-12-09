@@ -54,5 +54,7 @@ status.
 - Validate on hardware other than the M3 Air this was built against.
 - Notarize (needs a paid Apple Developer account) so first launch doesn't need
   right-click → Open.
-- Add a LICENSE before calling the project "open source" (the site currently
-  says only that the source is on GitHub).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
