@@ -1,4 +1,4 @@
-// BendyFree site: scroll-driven lid close, live clock, and phone-friendly download buttons.
+// BendyFree site: scroll-driven lid close and phone-friendly download buttons.
 (function () {
   'use strict';
 
@@ -11,21 +11,6 @@
   // ── Footer year ──
   var yearEl = document.getElementById('year');
   if (yearEl) yearEl.textContent = new Date().getFullYear();
-
-  // ── Clock on the illustrated screen ──
-  var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var dateEl = document.getElementById('clockDate');
-  var timeEl = document.getElementById('clockTime');
-  function updateClock() {
-    var now = new Date();
-    var h = now.getHours() % 12 || 12;
-    var m = now.getMinutes();
-    if (dateEl) dateEl.textContent = DAYS[now.getDay()] + ', ' + MONTHS[now.getMonth()] + ' ' + now.getDate();
-    if (timeEl) timeEl.textContent = h + ':' + (m < 10 ? '0' : '') + m;
-  }
-  updateClock();
-  setInterval(updateClock, 30000);
 
   // ── Toast ──
   var toast = document.getElementById('toast');

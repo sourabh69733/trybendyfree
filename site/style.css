@@ -228,6 +228,7 @@ h1 {
   display: block;
   object-fit: cover;
 }
+.art picture { display: contents; }
 #wallpaperImg { will-change: filter; transform: scale(1.04); }
 .shade { position: absolute; inset: 0; opacity: 0; background: #000; }
 .clock {

@@ -16,7 +16,7 @@
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/site.webmanifest">
-  <link rel="preload" href="/wallpaper.jpg" as="image">
+  <link rel="preload" href="/wallpaper.webp" as="image" type="image/webp" fetchpriority="high">
 
   <!-- Share previews (iMessage, WhatsApp, Slack, LinkedIn, X, Facebook) -->
   <meta property="og:type" content="website">
@@ -124,8 +124,11 @@
       <div class="lid" id="lid">
         <div class="screen">
           <div class="art">
-            <img src="wallpaper.jpg" alt="" id="wallpaperImg" width="500" height="750">
-            <div class="clock"><small id="clockDate"></small><b id="clockTime">9:41</b></div>
+            <picture>
+              <source srcset="wallpaper.webp" type="image/webp">
+              <img src="wallpaper.jpg" alt="" id="wallpaperImg" width="500" height="312" fetchpriority="high" decoding="async">
+            </picture>
+            <div class="clock"><small>Tuesday, January 9</small><b>9:41</b></div>
           </div>
           <div class="shade" id="shade"></div>
           <div class="home"></div>
