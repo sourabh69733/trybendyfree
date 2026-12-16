@@ -11,6 +11,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     private enum Key {
         static let enabled = "effectEnabled"
         static let style = "style"
+        static let startAngle = "startAngle"
     }
 
     private var isEnabled = true {
@@ -35,9 +36,14 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         if let saved = defaults.string(forKey: Key.style), let style = BendStyle(rawValue: saved) {
             overlayWindow.currentStyle = style
         }
+        // Anything that is not one of the presets is ignored.
+        let savedStart = (defaults.object(forKey: Key.startAngle) as? Int).flatMap(StartAngle.init(rawValue:))
+        overlayWindow.startAngle = savedStart ?? .standard
+        sensor.startAngle = overlayWindow.startAngle
 
         setupStatusItem()
         overlayWindow.onStatusChange = { [weak self] _ in self?.updateEffectStatus() }
+        sensor.onSimulatingChange = { [weak self] in self?.syncTestControls() }
         updateEffectStatus()
     }
 
@@ -81,19 +87,38 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
 
     public func menuWillOpen(_ menu: NSMenu) { updateEffectStatus() }
 
+    /// The slider is only reachable while the menu is open, so closing it ends the test.
+    public func menuDidClose(_ menu: NSMenu) { endTestFold() }
+
+    private func endTestFold() {
+        guard sensor.isSimulating else { return }
+        overlayWindow.updateAngle(120) // hide the preview and arm the next real fold
+        sensor.startMonitoring()
+    }
+
+    /// The slider's right end: just above the start angle, so dragging left soon shows something.
+    private var openSliderValue: Double { overlayWindow.startAngle.degrees + 10 }
+
+    /// Keeps the slider and Resume item matching the sensor, however a test started or ended.
+    private func syncTestControls() {
+        resumeItem?.isEnabled = sensor.isSimulating
+        if !sensor.isSimulating { slider?.doubleValue = openSliderValue }
+    }
+
     private func updateEffectStatus() {
         let message: String
         if !isEnabled { message = "Effect disabled" }
         else { message = overlayWindow.status }
         effectMenuItem?.title = message
         statusItem?.button?.toolTip = message
-        // Nothing to resume until Test Fold has actually overridden the sensor.
-        resumeItem?.isEnabled = sensor.isSimulating
     }
 
     private func buildMenu() {
         let menu = NSMenu()
         menu.delegate = self
+        // Otherwise AppKit re-enables every item with a valid action each time the menu
+        // updates, and Resume Hardware Sensor never appears greyed out.
+        menu.autoenablesItems = false
 
         let titleItem = NSMenuItem(title: "BendyFree - Desktop Fold", action: nil, keyEquivalent: "")
         titleItem.isEnabled = false
@@ -133,15 +158,29 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         stylesItem.submenu = stylesSubmenu
         menu.addItem(stylesItem)
 
+        // Start angle submenu
+        let startAngleItem = NSMenuItem(title: "Start Angle", action: nil, keyEquivalent: "")
+        let startAngleSubmenu = NSMenu()
+        for start in StartAngle.allCases {
+            let title = "\(start.rawValue)°" + (start == .standard ? " (Default)" : "")
+            let item = NSMenuItem(title: title, action: #selector(selectStartAngle(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = start
+            item.state = (overlayWindow.startAngle == start) ? .on : .off
+            startAngleSubmenu.addItem(item)
+        }
+        startAngleItem.submenu = startAngleSubmenu
+        menu.addItem(startAngleItem)
+
         menu.addItem(NSMenuItem.separator())
 
-        // Test Slider: 120° is open (no effect), 30° is fully folded
+        // Test Slider: the right end is open (no effect), 30° is fully folded
         let sliderContainer = NSView(frame: NSRect(x: 0, y: 0, width: 220, height: 54))
         let sliderLabel = NSTextField(labelWithString: "Test Fold (Slide left to test):")
         sliderLabel.frame = NSRect(x: 14, y: 28, width: 190, height: 18)
         sliderLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
 
-        let newSlider = NSSlider(value: 120, minValue: 25, maxValue: 120, target: self, action: #selector(sliderMoved(_:)))
+        let newSlider = NSSlider(value: openSliderValue, minValue: 25, maxValue: openSliderValue, target: self, action: #selector(sliderMoved(_:)))
         newSlider.frame = NSRect(x: 12, y: 4, width: 196, height: 22)
         newSlider.isContinuous = true
         self.slider = newSlider
@@ -151,6 +190,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
 
         let testItem = NSMenuItem()
         testItem.view = sliderContainer
+        testItem.isEnabled = false // only the slider inside is interactive, not the row
         menu.addItem(testItem)
 
         let newResumeItem = NSMenuItem(title: "Resume Hardware Sensor", action: #selector(resumeHardware), keyEquivalent: "")
@@ -178,8 +218,8 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func dismissEffectNow() {
+        endTestFold() // first, since it would clear the dismissal
         overlayWindow.dismissEffect()
-        slider?.doubleValue = 120
     }
 
     @objc private func toggleEnabled(_ sender: NSMenuItem) {
@@ -204,19 +244,26 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         sender.state = .on
     }
 
+    @objc private func selectStartAngle(_ sender: NSMenuItem) {
+        guard let start = sender.representedObject as? StartAngle else { return }
+        overlayWindow.startAngle = start
+        sensor.startAngle = start
+        defaults.set(start.rawValue, forKey: Key.startAngle)
+        sender.menu?.items.forEach { $0.state = .off }
+        sender.state = .on
+        slider?.maxValue = openSliderValue
+        syncTestControls()
+        // Apply it to the current angle now, unless there is no reading to trust.
+        if sensor.isSimulating || sensor.isSensorAvailable { updateAngleDisplay(sensor.currentAngle) }
+    }
+
     @objc private func sliderMoved(_ sender: NSSlider) {
         if !sensor.isSimulating { overlayWindow.updateAngle(120) }
         let simulatedAngle = sender.doubleValue
         sensor.simulateAngle(simulatedAngle)
-        resumeItem?.isEnabled = true // there is now something to resume from
     }
 
-    @objc private func resumeHardware() {
-        overlayWindow.updateAngle(120)
-        sensor.startMonitoring()
-        slider?.doubleValue = 120 // the slider drove the test angle; reflect that testing has ended
-        resumeItem?.isEnabled = false
-    }
+    @objc private func resumeHardware() { endTestFold() }
 
     @objc private func toggleLaunchAtLogin(_ sender: NSMenuItem) {
         do {

@@ -21,8 +21,23 @@ public final class BendOverlayWindow: NSWindow {
     public var currentStyle: BendStyle = .silk {
         didSet { updateMaterial() }
     }
+    /// Takes effect on the next `updateAngle`; only the wording changes before that.
+    public var startAngle = StartAngle.standard {
+        didSet {
+            session.startAngle = startAngle.degrees
+            if status == Self.readyStatus(oldValue) { status = Self.readyStatus(startAngle) }
+            if status == Self.dismissedStatus(oldValue) { status = Self.dismissedStatus(startAngle) }
+        }
+    }
+    private static func readyStatus(_ start: StartAngle) -> String {
+        "Ready - close the lid below \(start.rawValue)°"
+    }
+    private static func dismissedStatus(_ start: StartAngle) -> String {
+        "Dismissed - reopen past \(start.rawValue)° to resume"
+    }
+
     public var onStatusChange: ((String) -> Void)?
-    public private(set) var status = "Ready - close the lid below 110°" {
+    public private(set) var status = readyStatus(.standard) {
         didSet {
             guard status != oldValue else { return }
             NSLog("[BendyFree] %@", status)
@@ -85,7 +100,7 @@ public final class BendOverlayWindow: NSWindow {
         usesSensorWatchdog = !isSimulation
         guard let progress = session.progress(angle: angle, now: ProcessInfo.processInfo.systemUptime) else {
             if isEffectActive { hideEffect() }
-            if !session.isSuppressed { status = "Ready - close the lid below 110°" }
+            if !session.isSuppressed { status = Self.readyStatus(startAngle) }
             return
         }
         targetProgress = CGFloat(progress)
@@ -114,10 +129,10 @@ public final class BendOverlayWindow: NSWindow {
         startPhysicsLoop()
     }
 
-    public func dismissEffect(reason: String = "Dismissed - reopen past 110° to resume") {
+    public func dismissEffect(reason: String? = nil) {
         session.dismiss()
         hideEffect()
-        status = reason
+        status = reason ?? Self.dismissedStatus(startAngle)
     }
 
     private func hideEffect() {

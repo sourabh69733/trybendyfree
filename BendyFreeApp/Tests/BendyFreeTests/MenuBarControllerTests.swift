@@ -6,7 +6,7 @@ final class MenuBarControllerTests: XCTestCase {
     private func makeController() -> (MenuBarController, LidSensor) {
         let sensor = LidSensor()
         let overlay = BendOverlayWindow()
-        let controller = MenuBarController(sensor: sensor, overlayWindow: overlay)
+        let controller = MenuBarController(sensor: sensor, overlayWindow: overlay, defaults: freshDefaults())
         return (controller, sensor)
     }
 
@@ -24,7 +24,7 @@ final class MenuBarControllerTests: XCTestCase {
     }
 
     // The exact bug reported: after testing at some angle, "Resume Hardware
-    // Sensor" must put the slider back to 120 and disable itself again -
+    // Sensor" must put the slider back to its open end and disable itself again -
     // otherwise the slider is left showing a stale, misleading position.
     func testResumeHardwarePutsSliderBackAndDisablesItself() {
         let (controller, sensor) = makeController()
@@ -34,7 +34,7 @@ final class MenuBarControllerTests: XCTestCase {
         controller.perform(Selector(("resumeHardware")))
 
         XCTAssertFalse(sensor.isSimulating)
-        XCTAssertEqual(controller.slider?.doubleValue, 120)
+        XCTAssertEqual(controller.slider?.doubleValue, 90)
         XCTAssertFalse(controller.resumeItem?.isEnabled ?? true)
     }
 }
@@ -74,5 +74,62 @@ extension MenuBarControllerTests {
         let overlay = BendOverlayWindow()
         _ = MenuBarController(sensor: LidSensor(), overlayWindow: overlay, defaults: freshDefaults())
         XCTAssertEqual(overlay.currentStyle, .silk)
+    }
+}
+
+// AppKit calls update() on a menu before showing it, so these check what the user
+// actually sees rather than only what the controller last assigned.
+extension MenuBarControllerTests {
+    /// Auto-enabling only runs when an application object exists.
+    private func updatedMenu(of controller: MenuBarController) throws -> NSMenu {
+        _ = NSApplication.shared
+        let menu = try XCTUnwrap(controller.resumeItem?.menu)
+        menu.update()
+        return menu
+    }
+
+    func testResumeItemStateSurvivesTheMenuUpdating() throws {
+        let (controller, _) = makeController()
+        _ = try updatedMenu(of: controller)
+        XCTAssertEqual(controller.resumeItem?.isEnabled, false, "nothing to resume yet")
+
+        controller.slider?.doubleValue = 40
+        controller.perform(Selector(("sliderMoved:")), with: controller.slider)
+        _ = try updatedMenu(of: controller)
+        XCTAssertEqual(controller.resumeItem?.isEnabled, true)
+
+        controller.perform(Selector(("resumeHardware")))
+        _ = try updatedMenu(of: controller)
+        XCTAssertEqual(controller.resumeItem?.isEnabled, false, "already back on the sensor")
+    }
+
+    func testEveryOtherItemHasTheRightStateAfterTheMenuUpdates() throws {
+        let (controller, _) = makeController()
+        let menu = try updatedMenu(of: controller)
+        let items = menu.items.filter { !$0.isSeparatorItem && $0 !== controller.resumeItem }
+
+        let informational = items.prefix(3)
+        XCTAssertTrue(informational.allSatisfy { !$0.isEnabled }, "title, angle and status are labels")
+
+        let sliderRow = items.first { $0.view != nil }
+        XCTAssertEqual(sliderRow?.isEnabled, false, "the row itself is not clickable")
+        XCTAssertEqual(controller.slider?.isEnabled, true, "the slider inside it is")
+
+        let usable = items.dropFirst(3).filter { $0.view == nil }
+        XCTAssertEqual(usable.map(\.title), [
+            "Dismiss Effect (Esc)", "Enable Fold Effect", "Style", "Start Angle",
+            "Launch at Login", "Visit trybendyfree.in", "Quit BendyFree"
+        ])
+        XCTAssertTrue(usable.allSatisfy(\.isEnabled))
+
+        let styles = try XCTUnwrap(menu.item(withTitle: "Style")?.submenu)
+        styles.update()
+        XCTAssertEqual(styles.items.map(\.title), BendStyle.allCases.map(\.rawValue))
+        XCTAssertTrue(styles.items.allSatisfy(\.isEnabled))
+
+        let startAngles = try XCTUnwrap(menu.item(withTitle: "Start Angle")?.submenu)
+        startAngles.update()
+        XCTAssertEqual(startAngles.items.map(\.title), ["110°", "95°", "80° (Default)"])
+        XCTAssertTrue(startAngles.items.allSatisfy(\.isEnabled))
     }
 }

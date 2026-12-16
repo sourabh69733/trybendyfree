@@ -17,7 +17,13 @@ public final class LidSensor {
     public var onUnavailable: (() -> Void)?
     public private(set) var currentAngle = 120.0
     public private(set) var isSensorAvailable = false
-    public private(set) var isSimulating = false
+    /// Where the effect begins; polling is slow only well above it.
+    public var startAngle = StartAngle.standard
+    /// Called whenever simulation starts or ends, whatever caused it.
+    public var onSimulatingChange: (() -> Void)?
+    public private(set) var isSimulating = false {
+        didSet { if isSimulating != oldValue { onSimulatingChange?() } }
+    }
 
     private let queue = DispatchQueue(label: "in.trybendyfree.sensor", qos: .utility)
     private let reader: AngleReader
@@ -33,7 +39,10 @@ public final class LidSensor {
 
     public func startMonitoring(interval: TimeInterval = 0.05) {
         stopMonitoring()
-        isSimulating = false
+        if isSimulating {
+            currentAngle = 120 // a simulated angle says nothing about the real lid
+            isSimulating = false
+        }
         let fastInterval = max(0.02, interval)
         pollInterval = fastInterval
         let activeGeneration = generation
@@ -68,7 +77,7 @@ public final class LidSensor {
 
     /// Poll slowly while the lid is comfortably open to save battery.
     private func adjustPolling(for angle: Double, fastInterval: TimeInterval) {
-        let desired = AngleFilter.pollInterval(for: angle, active: fastInterval)
+        let desired = AngleFilter.pollInterval(for: angle, startAngle: startAngle.degrees, active: fastInterval)
         guard desired != pollInterval, let timer else { return }
         pollInterval = desired
         timer.schedule(deadline: .now() + desired, repeating: desired, leeway: .milliseconds(5))
@@ -164,7 +173,7 @@ private final class HIDAngleReader: AngleReader, @unchecked Sendable {
         }
 
         loggedDiagnostics = true
-        close()
+        releaseDevice()
     }
 
     func readAngle() -> Double? {
@@ -179,7 +188,7 @@ private final class HIDAngleReader: AngleReader, @unchecked Sendable {
         var length = report.count
         let result = IOHIDDeviceGetReport(device, kIOHIDReportTypeFeature, 1, &report, &length)
         guard result == kIOReturnSuccess, length >= 3, report[0] == 1 else {
-            close()
+            releaseDevice()
             nextDiscovery = ProcessInfo.processInfo.systemUptime + 2
             return nil
         }
@@ -190,7 +199,13 @@ private final class HIDAngleReader: AngleReader, @unchecked Sendable {
         return (0...180).contains(angle) ? angle : nil
     }
 
+    /// A deliberate stop, unlike a failure, so the next start may reconnect at once.
     func close() {
+        releaseDevice()
+        nextDiscovery = 0
+    }
+
+    private func releaseDevice() {
         if let device { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
         if let hidManager { IOHIDManagerClose(hidManager, IOOptionBits(kIOHIDOptionsTypeNone)) }
         device = nil
