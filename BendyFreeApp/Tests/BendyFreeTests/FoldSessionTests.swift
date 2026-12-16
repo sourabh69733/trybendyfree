@@ -24,8 +24,8 @@ final class FoldSessionTests: XCTestCase {
 
     func testNormalWorkingAngleDoesNotStartAnInvisibleSession() {
         var session = FoldSession()
-        XCTAssertNil(session.progress(angle: 120, now: 0))
-        XCTAssertNil(session.progress(angle: 120, now: 10))
+        XCTAssertNil(session.progress(angle: 90, now: 0))
+        XCTAssertNil(session.progress(angle: 90, now: 10))
         XCTAssertNotNil(session.progress(angle: 70, now: 11))
     }
 
@@ -46,7 +46,7 @@ final class FoldSessionTests: XCTestCase {
 
     func testReopeningEndsSessionAndAllowsNextClose() {
         var session = FoldSession()
-        XCTAssertEqual(session.progress(angle: 70, now: 0), 0.5)
+        XCTAssertEqual(session.progress(angle: 55, now: 0), 0.5)
         XCTAssertNil(session.progress(angle: 130, now: 1))
         XCTAssertFalse(session.hasExpired(now: 10))
         XCTAssertEqual(session.progress(angle: 20, now: 11), 1)

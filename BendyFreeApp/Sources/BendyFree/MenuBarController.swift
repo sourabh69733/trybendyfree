@@ -11,6 +11,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     private enum Key {
         static let enabled = "effectEnabled"
         static let style = "style"
+        static let startAngle = "startAngle"
     }
 
     private var isEnabled = true {
@@ -35,6 +36,10 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         if let saved = defaults.string(forKey: Key.style), let style = BendStyle(rawValue: saved) {
             overlayWindow.currentStyle = style
         }
+        // Anything that is not one of the presets is ignored.
+        let savedStart = (defaults.object(forKey: Key.startAngle) as? Int).flatMap(StartAngle.init(rawValue:))
+        overlayWindow.startAngle = savedStart ?? .standard
+        sensor.startAngle = overlayWindow.startAngle
 
         setupStatusItem()
         overlayWindow.onStatusChange = { [weak self] _ in self?.updateEffectStatus() }
@@ -91,10 +96,13 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         sensor.startMonitoring()
     }
 
+    /// The slider's right end: just above the start angle, so dragging left soon shows something.
+    private var openSliderValue: Double { overlayWindow.startAngle.degrees + 10 }
+
     /// Keeps the slider and Resume item matching the sensor, however a test started or ended.
     private func syncTestControls() {
         resumeItem?.isEnabled = sensor.isSimulating
-        if !sensor.isSimulating { slider?.doubleValue = 120 }
+        if !sensor.isSimulating { slider?.doubleValue = openSliderValue }
     }
 
     private func updateEffectStatus() {
@@ -150,15 +158,29 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         stylesItem.submenu = stylesSubmenu
         menu.addItem(stylesItem)
 
+        // Start angle submenu
+        let startAngleItem = NSMenuItem(title: "Start Angle", action: nil, keyEquivalent: "")
+        let startAngleSubmenu = NSMenu()
+        for start in StartAngle.allCases {
+            let title = "\(start.rawValue)°" + (start == .standard ? " (Default)" : "")
+            let item = NSMenuItem(title: title, action: #selector(selectStartAngle(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = start
+            item.state = (overlayWindow.startAngle == start) ? .on : .off
+            startAngleSubmenu.addItem(item)
+        }
+        startAngleItem.submenu = startAngleSubmenu
+        menu.addItem(startAngleItem)
+
         menu.addItem(NSMenuItem.separator())
 
-        // Test Slider: 120° is open (no effect), 30° is fully folded
+        // Test Slider: the right end is open (no effect), 30° is fully folded
         let sliderContainer = NSView(frame: NSRect(x: 0, y: 0, width: 220, height: 54))
         let sliderLabel = NSTextField(labelWithString: "Test Fold (Slide left to test):")
         sliderLabel.frame = NSRect(x: 14, y: 28, width: 190, height: 18)
         sliderLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
 
-        let newSlider = NSSlider(value: 120, minValue: 25, maxValue: 120, target: self, action: #selector(sliderMoved(_:)))
+        let newSlider = NSSlider(value: openSliderValue, minValue: 25, maxValue: openSliderValue, target: self, action: #selector(sliderMoved(_:)))
         newSlider.frame = NSRect(x: 12, y: 4, width: 196, height: 22)
         newSlider.isContinuous = true
         self.slider = newSlider
@@ -220,6 +242,19 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         defaults.set(style.rawValue, forKey: Key.style)
         sender.menu?.items.forEach { $0.state = .off }
         sender.state = .on
+    }
+
+    @objc private func selectStartAngle(_ sender: NSMenuItem) {
+        guard let start = sender.representedObject as? StartAngle else { return }
+        overlayWindow.startAngle = start
+        sensor.startAngle = start
+        defaults.set(start.rawValue, forKey: Key.startAngle)
+        sender.menu?.items.forEach { $0.state = .off }
+        sender.state = .on
+        slider?.maxValue = openSliderValue
+        syncTestControls()
+        // Apply it to the current angle now, unless there is no reading to trust.
+        if sensor.isSimulating || sensor.isSensorAvailable { updateAngleDisplay(sensor.currentAngle) }
     }
 
     @objc private func sliderMoved(_ sender: NSSlider) {

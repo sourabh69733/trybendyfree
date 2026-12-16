@@ -17,6 +17,8 @@ public final class LidSensor {
     public var onUnavailable: (() -> Void)?
     public private(set) var currentAngle = 120.0
     public private(set) var isSensorAvailable = false
+    /// Where the effect begins; polling is slow only well above it.
+    public var startAngle = StartAngle.standard
     /// Called whenever simulation starts or ends, whatever caused it.
     public var onSimulatingChange: (() -> Void)?
     public private(set) var isSimulating = false {
@@ -75,7 +77,7 @@ public final class LidSensor {
 
     /// Poll slowly while the lid is comfortably open to save battery.
     private func adjustPolling(for angle: Double, fastInterval: TimeInterval) {
-        let desired = AngleFilter.pollInterval(for: angle, active: fastInterval)
+        let desired = AngleFilter.pollInterval(for: angle, startAngle: startAngle.degrees, active: fastInterval)
         guard desired != pollInterval, let timer else { return }
         pollInterval = desired
         timer.schedule(deadline: .now() + desired, repeating: desired, leeway: .milliseconds(5))

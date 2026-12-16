@@ -30,12 +30,12 @@ final class AngleFilterTests: XCTestCase {
     }
 
     func testPollsSlowlyOnlyWhenLidIsFarFromFoldRange() {
-        XCTAssertEqual(AngleFilter.pollInterval(for: 150, active: 0.05), AngleFilter.idleInterval)
-        XCTAssertEqual(AngleFilter.pollInterval(for: FoldSession.startAngle + 5, active: 0.05), 0.05)
-        XCTAssertEqual(AngleFilter.pollInterval(for: 60, active: 0.05), 0.05)
+        XCTAssertEqual(AngleFilter.pollInterval(for: 150, startAngle: 80, active: 0.05), AngleFilter.idleInterval)
+        XCTAssertEqual(AngleFilter.pollInterval(for: 85, startAngle: 80, active: 0.05), 0.05)
+        XCTAssertEqual(AngleFilter.pollInterval(for: 60, startAngle: 80, active: 0.05), 0.05)
     }
 
     func testIdlePollingNeverSpeedsUpACallerRequestedSlowInterval() {
-        XCTAssertEqual(AngleFilter.pollInterval(for: 150, active: 1.0), 1.0)
+        XCTAssertEqual(AngleFilter.pollInterval(for: 150, startAngle: 80, active: 1.0), 1.0)
     }
 }

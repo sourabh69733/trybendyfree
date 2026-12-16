@@ -4,8 +4,8 @@ import Foundation
 struct AngleFilter {
     /// Weight of the newest reading; lower is smoother but laggier.
     static let smoothing = 0.5
-    /// Above this angle the effect is far away, so polling can be slow.
-    static let idleAngle = FoldSession.startAngle + 20
+    /// This far above the start angle the effect is far away, so polling can be slow.
+    static let idleMargin = 20.0
     static let idleInterval: TimeInterval = 0.2
 
     private var value: Double?
@@ -23,7 +23,7 @@ struct AngleFilter {
     mutating func reset() { value = nil }
 
     /// Poll quickly near the fold range and slowly while the lid is comfortably open.
-    static func pollInterval(for angle: Double, active: TimeInterval) -> TimeInterval {
-        angle >= idleAngle ? max(active, idleInterval) : active
+    static func pollInterval(for angle: Double, startAngle: Double, active: TimeInterval) -> TimeInterval {
+        angle >= startAngle + idleMargin ? max(active, idleInterval) : active
     }
 }

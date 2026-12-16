@@ -145,7 +145,7 @@ final class TestFoldTests: XCTestCase {
 
     private func assertTestHasEnded(line: UInt = #line) {
         XCTAssertFalse(sensor.isSimulating, "still simulating", line: line)
-        XCTAssertEqual(controller.slider?.doubleValue, 120, "slider", line: line)
+        XCTAssertEqual(controller.slider?.doubleValue, 90, "slider", line: line)
         XCTAssertEqual(controller.resumeItem?.isEnabled, false, "resume item", line: line)
     }
 
