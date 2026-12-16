@@ -108,3 +108,24 @@ private final class ScriptedReader: AngleReader, @unchecked Sendable {
 
     func close() {}
 }
+
+extension LidSensorTests {
+    // Ending a Test Fold reconnects the real sensor, possibly several times in quick
+    // succession. The retry delay for missing sensors must not apply to that.
+    @MainActor
+    func testRealSensorReconnectsImmediatelyAfterSimulating() async throws {
+        let sensor = LidSensor()
+        defer { sensor.close() }
+        var lost = 0
+        sensor.startMonitoring()
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        try XCTSkipUnless(sensor.isSensorAvailable, "needs a MacBook with a hinge sensor")
+
+        sensor.onUnavailable = { lost += 1 }
+        sensor.simulateAngle(60)
+        sensor.startMonitoring()
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertTrue(sensor.isSensorAvailable)
+        XCTAssertEqual(lost, 0)
+    }
+}

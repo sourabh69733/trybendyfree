@@ -38,6 +38,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
 
         setupStatusItem()
         overlayWindow.onStatusChange = { [weak self] _ in self?.updateEffectStatus() }
+        sensor.onSimulatingChange = { [weak self] in self?.syncTestControls() }
         updateEffectStatus()
     }
 
@@ -81,14 +82,27 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
 
     public func menuWillOpen(_ menu: NSMenu) { updateEffectStatus() }
 
+    /// The slider is only reachable while the menu is open, so closing it ends the test.
+    public func menuDidClose(_ menu: NSMenu) { endTestFold() }
+
+    private func endTestFold() {
+        guard sensor.isSimulating else { return }
+        overlayWindow.updateAngle(120) // hide the preview and arm the next real fold
+        sensor.startMonitoring()
+    }
+
+    /// Keeps the slider and Resume item matching the sensor, however a test started or ended.
+    private func syncTestControls() {
+        resumeItem?.isEnabled = sensor.isSimulating
+        if !sensor.isSimulating { slider?.doubleValue = 120 }
+    }
+
     private func updateEffectStatus() {
         let message: String
         if !isEnabled { message = "Effect disabled" }
         else { message = overlayWindow.status }
         effectMenuItem?.title = message
         statusItem?.button?.toolTip = message
-        // Nothing to resume until Test Fold has actually overridden the sensor.
-        resumeItem?.isEnabled = sensor.isSimulating
     }
 
     private func buildMenu() {
@@ -182,8 +196,8 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func dismissEffectNow() {
+        endTestFold() // first, since it would clear the dismissal
         overlayWindow.dismissEffect()
-        slider?.doubleValue = 120
     }
 
     @objc private func toggleEnabled(_ sender: NSMenuItem) {
@@ -212,15 +226,9 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         if !sensor.isSimulating { overlayWindow.updateAngle(120) }
         let simulatedAngle = sender.doubleValue
         sensor.simulateAngle(simulatedAngle)
-        resumeItem?.isEnabled = true // there is now something to resume from
     }
 
-    @objc private func resumeHardware() {
-        overlayWindow.updateAngle(120)
-        sensor.startMonitoring()
-        slider?.doubleValue = 120 // the slider drove the test angle; reflect that testing has ended
-        resumeItem?.isEnabled = false
-    }
+    @objc private func resumeHardware() { endTestFold() }
 
     @objc private func toggleLaunchAtLogin(_ sender: NSMenuItem) {
         do {
