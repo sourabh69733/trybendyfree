@@ -94,6 +94,9 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     private func buildMenu() {
         let menu = NSMenu()
         menu.delegate = self
+        // Otherwise AppKit re-enables every item with a valid action each time the menu
+        // updates, and Resume Hardware Sensor never appears greyed out.
+        menu.autoenablesItems = false
 
         let titleItem = NSMenuItem(title: "BendyFree - Desktop Fold", action: nil, keyEquivalent: "")
         titleItem.isEnabled = false
@@ -151,6 +154,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
 
         let testItem = NSMenuItem()
         testItem.view = sliderContainer
+        testItem.isEnabled = false // only the slider inside is interactive, not the row
         menu.addItem(testItem)
 
         let newResumeItem = NSMenuItem(title: "Resume Hardware Sensor", action: #selector(resumeHardware), keyEquivalent: "")

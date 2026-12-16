@@ -76,3 +76,55 @@ extension MenuBarControllerTests {
         XCTAssertEqual(overlay.currentStyle, .silk)
     }
 }
+
+// AppKit calls update() on a menu before showing it, so these check what the user
+// actually sees rather than only what the controller last assigned.
+extension MenuBarControllerTests {
+    /// Auto-enabling only runs when an application object exists.
+    private func updatedMenu(of controller: MenuBarController) throws -> NSMenu {
+        _ = NSApplication.shared
+        let menu = try XCTUnwrap(controller.resumeItem?.menu)
+        menu.update()
+        return menu
+    }
+
+    func testResumeItemStateSurvivesTheMenuUpdating() throws {
+        let (controller, _) = makeController()
+        _ = try updatedMenu(of: controller)
+        XCTAssertEqual(controller.resumeItem?.isEnabled, false, "nothing to resume yet")
+
+        controller.slider?.doubleValue = 40
+        controller.perform(Selector(("sliderMoved:")), with: controller.slider)
+        _ = try updatedMenu(of: controller)
+        XCTAssertEqual(controller.resumeItem?.isEnabled, true)
+
+        controller.perform(Selector(("resumeHardware")))
+        _ = try updatedMenu(of: controller)
+        XCTAssertEqual(controller.resumeItem?.isEnabled, false, "already back on the sensor")
+    }
+
+    func testEveryOtherItemHasTheRightStateAfterTheMenuUpdates() throws {
+        let (controller, _) = makeController()
+        let menu = try updatedMenu(of: controller)
+        let items = menu.items.filter { !$0.isSeparatorItem && $0 !== controller.resumeItem }
+
+        let informational = items.prefix(3)
+        XCTAssertTrue(informational.allSatisfy { !$0.isEnabled }, "title, angle and status are labels")
+
+        let sliderRow = items.first { $0.view != nil }
+        XCTAssertEqual(sliderRow?.isEnabled, false, "the row itself is not clickable")
+        XCTAssertEqual(controller.slider?.isEnabled, true, "the slider inside it is")
+
+        let usable = items.dropFirst(3).filter { $0.view == nil }
+        XCTAssertEqual(usable.map(\.title), [
+            "Dismiss Effect (Esc)", "Enable Fold Effect", "Style",
+            "Launch at Login", "Visit trybendyfree.in", "Quit BendyFree"
+        ])
+        XCTAssertTrue(usable.allSatisfy(\.isEnabled))
+
+        let styles = try XCTUnwrap(menu.item(withTitle: "Style")?.submenu)
+        styles.update()
+        XCTAssertEqual(styles.items.map(\.title), BendStyle.allCases.map(\.rawValue))
+        XCTAssertTrue(styles.items.allSatisfy(\.isEnabled))
+    }
+}
