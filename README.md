@@ -53,7 +53,8 @@ status.
 
 - Validate on hardware other than the M3 Air this was built against.
 - Notarize (needs a paid Apple Developer account) so first launch doesn't need
-  right-click → Open.
+  System Settings > Privacy & Security > Open Anyway (right-click > Open on
+  macOS 14).
 
 ## License
 
