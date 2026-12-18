@@ -7,6 +7,7 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     private let sensor: LidSensor
     private let overlayWindow: BendOverlayWindow
     private let defaults: UserDefaults
+    private let loginItem: LoginItem
 
     private enum Key {
         static let enabled = "effectEnabled"
@@ -22,11 +23,19 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
     // internal (not private) so tests can verify the slider and menu item stay in sync.
     var slider: NSSlider?
     var resumeItem: NSMenuItem?
+    var loginMenuItem: NSMenuItem?
+    // Replaced in tests, which cannot answer a modal alert.
+    var runAlert: (NSAlert) -> NSApplication.ModalResponse = { alert in
+        NSApp.activate(ignoringOtherApps: true) // a menu-bar app's alert can otherwise open behind other windows
+        return alert.runModal()
+    }
 
-    public init(sensor: LidSensor, overlayWindow: BendOverlayWindow, defaults: UserDefaults = .standard) {
+    init(sensor: LidSensor, overlayWindow: BendOverlayWindow, defaults: UserDefaults = .standard,
+         loginItem: LoginItem = SMAppService.mainApp) {
         self.sensor = sensor
         self.overlayWindow = overlayWindow
         self.defaults = defaults
+        self.loginItem = loginItem
         super.init()
 
         // Restore the user's last choices.
@@ -85,7 +94,10 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         angleMenuItem?.title = "Lid sensor unavailable - effect paused"
     }
 
-    public func menuWillOpen(_ menu: NSMenu) { updateEffectStatus() }
+    public func menuWillOpen(_ menu: NSMenu) {
+        updateEffectStatus()
+        updateLoginItem()
+    }
 
     /// The slider is only reachable while the menu is open, so closing it ends the test.
     public func menuDidClose(_ menu: NSMenu) { endTestFold() }
@@ -199,10 +211,11 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
         self.resumeItem = newResumeItem
         menu.addItem(newResumeItem)
 
-        let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin(_:)), keyEquivalent: "")
-        loginItem.target = self
-        loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
-        menu.addItem(loginItem)
+        let newLoginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+        newLoginItem.target = self
+        self.loginMenuItem = newLoginItem
+        menu.addItem(newLoginItem)
+        updateLoginItem()
 
         menu.addItem(NSMenuItem.separator())
 
@@ -265,17 +278,47 @@ public final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func resumeHardware() { endTestFold() }
 
-    @objc private func toggleLaunchAtLogin(_ sender: NSMenuItem) {
+    /// The user can change this in System Settings at any time, so always ask macOS.
+    private func updateLoginItem() {
+        let status = loginItem.status
+        loginMenuItem?.state = status == .enabled ? .on : .off
+        loginMenuItem?.title = status == .requiresApproval ? "Launch at Login (Needs Approval...)" : "Launch at Login"
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        endTestFold() // an alert would otherwise sit under the preview
+        let status = loginItem.status
+        // Only the user can approve it, and the item's title already says so.
+        if status == .requiresApproval { return loginItem.openSettings() }
+
+        let turningOn = status != .enabled
+        var failure: Error?
         do {
-            if SMAppService.mainApp.status == .enabled {
-                try SMAppService.mainApp.unregister()
-            } else {
-                try SMAppService.mainApp.register()
-            }
+            if turningOn { try loginItem.register() } else { try loginItem.unregister() }
         } catch {
             NSLog("[BendyFree] Launch at login failed: %@", error.localizedDescription)
+            failure = error
         }
-        sender.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        updateLoginItem()
+
+        // register() can throw as well as leave the item waiting; approval is the useful part.
+        if turningOn, loginItem.status == .requiresApproval {
+            showApprovalNeeded()
+        } else if let failure {
+            let alert = NSAlert()
+            alert.messageText = "Couldn't turn \(turningOn ? "on" : "off") Launch at Login"
+            alert.informativeText = failure.localizedDescription
+            _ = runAlert(alert)
+        }
+    }
+
+    private func showApprovalNeeded() {
+        let alert = NSAlert()
+        alert.messageText = "macOS needs your approval"
+        alert.informativeText = "To launch BendyFree at login, allow it under Login Items in System Settings."
+        alert.addButton(withTitle: "Open Login Items")
+        alert.addButton(withTitle: "Not Now")
+        if runAlert(alert) == .alertFirstButtonReturn { loginItem.openSettings() }
     }
 
     @objc private func openWebsite() {

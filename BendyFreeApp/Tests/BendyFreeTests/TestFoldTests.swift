@@ -16,7 +16,7 @@ final class TestFoldTests: XCTestCase {
         sensor = LidSensor(reader: reader)
         overlay = BendOverlayWindow()
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "BendyFreeTests-\(UUID().uuidString)"))
-        controller = MenuBarController(sensor: sensor, overlayWindow: overlay, defaults: defaults)
+        controller = MenuBarController(sensor: sensor, overlayWindow: overlay, defaults: defaults, loginItem: FakeLoginItem())
         forwarder = Forwarder(controller: controller)
         sensor.delegate = forwarder
     }

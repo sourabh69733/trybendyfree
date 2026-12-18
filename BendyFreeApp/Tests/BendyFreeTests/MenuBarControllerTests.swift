@@ -6,7 +6,7 @@ final class MenuBarControllerTests: XCTestCase {
     private func makeController() -> (MenuBarController, LidSensor) {
         let sensor = LidSensor()
         let overlay = BendOverlayWindow()
-        let controller = MenuBarController(sensor: sensor, overlayWindow: overlay, defaults: freshDefaults())
+        let controller = MenuBarController(sensor: sensor, overlayWindow: overlay, defaults: freshDefaults(), loginItem: FakeLoginItem())
         return (controller, sensor)
     }
 
@@ -49,30 +49,30 @@ extension MenuBarControllerTests {
 
     func testChosenStyleIsRestoredOnNextLaunch() {
         let defaults = freshDefaults()
-        let first = MenuBarController(sensor: LidSensor(), overlayWindow: BendOverlayWindow(), defaults: defaults)
+        let first = MenuBarController(sensor: LidSensor(), overlayWindow: BendOverlayWindow(), defaults: defaults, loginItem: FakeLoginItem())
         let shadeItem = NSMenuItem(title: "Shade", action: nil, keyEquivalent: "")
         shadeItem.representedObject = BendStyle.shade
         first.perform(Selector(("selectStyle:")), with: shadeItem)
 
         let overlay = BendOverlayWindow()
-        _ = MenuBarController(sensor: LidSensor(), overlayWindow: overlay, defaults: defaults)
+        _ = MenuBarController(sensor: LidSensor(), overlayWindow: overlay, defaults: defaults, loginItem: FakeLoginItem())
         XCTAssertEqual(overlay.currentStyle, .shade)
     }
 
     func testDisabledEffectStaysDisabledOnNextLaunch() {
         let defaults = freshDefaults()
-        let first = MenuBarController(sensor: LidSensor(), overlayWindow: BendOverlayWindow(), defaults: defaults)
+        let first = MenuBarController(sensor: LidSensor(), overlayWindow: BendOverlayWindow(), defaults: defaults, loginItem: FakeLoginItem())
         first.perform(Selector(("toggleEnabled:")), with: NSMenuItem())
 
         let overlay = BendOverlayWindow()
-        let second = MenuBarController(sensor: LidSensor(), overlayWindow: overlay, defaults: defaults)
+        let second = MenuBarController(sensor: LidSensor(), overlayWindow: overlay, defaults: defaults, loginItem: FakeLoginItem())
         second.updateAngleDisplay(60)
         XCTAssertFalse(overlay.isVisible, "a disabled effect must not show after relaunch")
     }
 
     func testNothingSavedMeansEnabledSilk() {
         let overlay = BendOverlayWindow()
-        _ = MenuBarController(sensor: LidSensor(), overlayWindow: overlay, defaults: freshDefaults())
+        _ = MenuBarController(sensor: LidSensor(), overlayWindow: overlay, defaults: freshDefaults(), loginItem: FakeLoginItem())
         XCTAssertEqual(overlay.currentStyle, .silk)
     }
 }
