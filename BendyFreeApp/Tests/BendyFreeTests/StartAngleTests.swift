@@ -204,7 +204,7 @@ final class StartAngleTests: XCTestCase {
         overlay?.dismissEffect()
         sensor = LidSensor(reader: NoLid())
         overlay = BendOverlayWindow()
-        controller = MenuBarController(sensor: sensor, overlayWindow: overlay, defaults: defaults)
+        controller = MenuBarController(sensor: sensor, overlayWindow: overlay, defaults: defaults, loginItem: FakeLoginItem())
         forwarder = Forwarder(controller: controller)
         sensor.delegate = forwarder
     }
